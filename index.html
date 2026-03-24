@@ -1,0 +1,659 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { 
+  BookOpen, Map, Clock, Swords, Anchor, CheckCircle2, XCircle, 
+  Ship, Globe2, FileText, Lightbulb, Sparkles, Loader2, 
+  MessageCircle, Send, Volume2, Download, Award, Trophy
+} from 'lucide-react';
+
+// --- Data ---
+const timelineEvents = [
+  { year: '15-16世紀', title: '大航海時代', desc: '歐洲人發現新航路，尋求香料、絲綢與瓷器等利益。', icon: <Globe2 size={24}/> },
+  { year: '14世紀後期', title: '明朝海禁', desc: '明朝實施「海禁政策」，東亞貿易改由漢人海商透過走私進行，據點轉移至臺灣。', icon: <Ship size={24}/> },
+  { year: '1624年', title: '荷蘭進占南臺灣', desc: '建立熱蘭遮城與普羅民遮城，將臺灣打造為國際貿易轉運站。', icon: <Anchor size={24}/> },
+  { year: '1626年', title: '西班牙進占北臺灣', desc: '進占北部（雞籠、淡水），目的為抗衡荷蘭並確保對日貿易。', icon: <Swords size={24}/> },
+  { year: '1633年', title: '日本鎖國政策', desc: '日本實施鎖國，導致西班牙對日貿易受挫並減少駐軍。', icon: <BookOpen size={24}/> },
+  { year: '1642年', title: '荷蘭驅逐西班牙', desc: '荷蘭出兵北上驅逐西班牙勢力，獨佔臺灣貿易。', icon: <Swords size={24}/> },
+  { year: '1661-1662年', title: '鄭氏政權建立', desc: '鄭成功率軍攻臺作為反清基地，驅逐荷蘭，建立承天府。', icon: <Map size={24}/> },
+  { year: '1683年', title: '施琅攻臺', desc: '澎湖海戰大敗鄭軍，促使鄭克塽降清，鄭氏政權結束。', icon: <Ship size={24}/> },
+];
+
+const quizQuestions = [
+  { id: 1, question: "17世紀的臺灣，為何同時吸引海商、荷蘭人與西班牙人前來？", options: ["盛產黃金與白銀", "位處東亞航線交通樞紐", "為了躲避歐洲的宗教迫害", "明朝皇帝的邀請"], answer: 1, explanation: "臺灣因位處東亞航線交通樞紐，成為競逐的國際舞臺。" },
+  { id: 2, question: "荷蘭與西班牙來臺灣統治的主要共同目的為何？", options: ["建立反清復明的基地", "發展走私貿易", "貿易與傳教", "尋找香料原產地"], answer: 2, explanation: "荷西主要為貿易與傳教，鄭氏政權則是為建立軍事基地。" },
+  { id: 3, question: "鄭氏政權為解決數萬大軍的糧食問題，實施了哪一項政策？", options: ["海禁政策", "鎖國政策", "轉口貿易", "軍屯 (寓兵於農)"], answer: 3, explanation: "鄭氏實施「軍屯」來解決數萬大軍的糧食問題。" },
+  { id: 4, question: "導致西班牙最終退出臺灣北部的關鍵外在因素是什麼？", options: ["鄭成功率軍攻打", "日本實施「鎖國政策」", "當地原住民的強烈反抗", "英國海軍的封鎖"], answer: 1, explanation: "日本實施「鎖國政策」導致對日貿易受挫，最終遭荷蘭驅逐。" },
+  { id: 5, question: "關於鄭氏政權的對外貿易，下列敘述何者「錯誤」？", options: ["主要貿易對象包含英國與南洋", "出口物品包含蔗糖與鹿皮", "進口物品主要是稻米與香料", "為了突破清朝的經濟封鎖"], answer: 2, explanation: "鄭氏政權進口物品主要為「軍用物資」以換取對抗清朝的武器。" }
+];
+
+const termDefinitions = {
+  '海禁政策': '14世紀後期明朝實施的政策，禁止人民從事海上貿易，使得東亞貿易改由海商透過走私進行。',
+  '荷蘭 VOC': '荷蘭為了擴張海外貿易而成立的組織，以巴達維亞為亞洲總部，1624年來到臺灣建立轉運站。',
+  '熱蘭遮城': '1624年荷蘭進占臺灣南部後，於大員（今臺南安平）建立的核心防禦城堡。',
+  '鎖國政策': '1633年日本頒布的政策，嚴格限制對外交通與貿易，導致佔領北臺灣的西班牙人對日貿易受挫。',
+  '軍屯 (寓兵於農)': '鄭氏政權為了解決數萬大軍的糧食問題，讓士兵在閒暇時開墾土地種田的政策。',
+  '轉口貿易': '鄭氏政權為了突破清朝的經濟封鎖，透過臺灣作為中繼站進行貨物交換，換取軍用物資。'
+};
+
+const historicalPersonas = [
+  {
+    id: 'dutch_gov', name: '荷蘭 VOC 長官', icon: <Anchor className="w-6 h-6" />, 
+    color: '#FF9800', greeting: '日安！我是駐守大員的荷蘭長官。福爾摩沙真是個充滿商機的寶島，鹿皮和蔗糖的利潤非常豐厚。你有什麼貿易問題想問我嗎？',
+    systemPrompt: '你是一位17世紀荷蘭VOC駐臺灣的長官。語氣充滿商人重利的氣息與殖民者的自信。請用繁體中文回覆，字數控制在100字內。'
+  },
+  {
+    id: 'han_merchant', name: '海上梟雄 海商', icon: <Ship className="w-6 h-6" />, 
+    color: '#CDDC39', greeting: '兄弟，看你面生啊！我們這些跑船的，在明朝海禁下討生活不容易，黑水溝風浪大得很。這座島是我們的中繼站，你想打聽什麼江湖事？',
+    systemPrompt: '你是一位17世紀活躍於東亞海域的漢人海商。語氣豪爽、帶點江湖味，常遊走於明朝海禁邊緣。請用繁體中文回覆，字數控制在100字內。'
+  },
+  {
+    id: 'zheng_general', name: '鄭氏 宣毅將軍', icon: <Swords className="w-6 h-6" />, 
+    color: '#E0F7FA', greeting: '吾乃國姓爺麾下將領！清廷封鎖沿海，我們退守臺灣，不僅要驅逐紅毛，還要實施軍屯開墾荒地，為反清復明蓄積實力。你有何指教？',
+    systemPrompt: '你是一位17世紀跟隨鄭成功攻打臺灣的明朝將領。充滿忠義之氣，一心想著反清復明，對軍屯感到自豪。請用繁體中文回覆，字數控制在100字內。'
+  }
+];
+
+// --- Low-poly Map Data ---
+const mapPoints = [
+  { id: 'north', name: '雞籠/淡水', desc: '西班牙進占，建立聖薩爾瓦多城，為了確保對日貿易與防堵荷蘭。最終因日本鎖國而衰敗。', x: '68%', y: '18%', color: '#FF9800', icon: <Swords size={18} className="text-white"/> },
+  { id: 'south', name: '大員/赤崁', desc: '荷蘭VOC據點，建立熱蘭遮城。打造為國際轉運站，出口蔗糖與鹿皮。', x: '35%', y: '65%', color: '#E0F7FA', icon: <Anchor size={18} className="text-[#5D4037]"/> },
+  { id: 'penghu', name: '澎湖', desc: '早期海商據點，1683年施琅在此與鄭軍發生海戰，促使鄭氏政權降清。', x: '18%', y: '50%', color: '#CDDC39', icon: <Ship size={18} className="text-[#5D4037]"/> },
+];
+
+// --- API ---
+const apiKey = "";
+const callGeminiAPI = async (prompt, systemPrompt, retries = 5) => {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+  const payload = { contents: [{ parts: [{ text: prompt }] }], systemInstruction: { parts: [{ text: systemPrompt }] } };
+  for (let i = 0; i < retries; i++) {
+    try {
+      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      const data = await response.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || "AI 暫時無法回應，請稍後再試。";
+    } catch (error) {
+      if (i === retries - 1) return "連線發生錯誤，AI 暫時無法回應。";
+      await new Promise(res => setTimeout(res, Math.pow(2, i) * 1000));
+    }
+  }
+};
+
+const speakText = (text) => {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'zh-TW';
+  window.speechSynthesis.speak(utterance);
+};
+
+// --- Custom Styles for Clay/Isometric Vibe ---
+const customStyles = `
+  @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&family=Nunito:wght@600;800;900&display=swap');
+  
+  body {
+    background-color: #F5F5DC;
+    color: #424242;
+    font-family: 'Nunito', 'M PLUS Rounded 1c', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5 {
+    color: #5D4037;
+    font-weight: 800;
+  }
+
+  .clay-card {
+    background: #FFFFFF;
+    border-radius: 2rem;
+    box-shadow: 8px 8px 0px 0px rgba(93, 64, 55, 0.1), 
+                inset -4px -4px 8px rgba(0,0,0,0.02),
+                inset 4px 4px 8px rgba(255,255,255,0.8);
+    border: 3px solid #E0E0E0;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .clay-btn {
+    border-radius: 1.5rem;
+    font-weight: 800;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 4px 4px 0px 0px rgba(93, 64, 55, 0.15);
+    border: 2px solid transparent;
+  }
+  
+  .clay-btn:active, .clay-btn.active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px 0px rgba(93, 64, 55, 0.15);
+  }
+
+  .clay-btn-orange { background: #FF9800; color: white; border-color: #E65100; }
+  .clay-btn-lime { background: #CDDC39; color: #5D4037; border-color: #9E9D24; }
+  .clay-btn-blue { background: #E0F7FA; color: #5D4037; border-color: #80DEEA; }
+  .clay-btn-white { background: #FFFFFF; color: #5D4037; border-color: #E0E0E0; }
+
+  .isometric-grid {
+    background-image: 
+      linear-gradient(30deg, #E0E0E0 1px, transparent 1px),
+      linear-gradient(150deg, #E0E0E0 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: 0 0, 20px 20px;
+  }
+
+  .low-poly-path {
+    stroke-linejoin: bevel;
+    stroke-width: 3;
+    stroke: #5D4037;
+  }
+`;
+
+// --- Components ---
+
+const OverviewTab = () => {
+  const [activeTerm, setActiveTerm] = useState(null);
+  return (
+    <div className="space-y-8 animate-fadeIn">
+      <div className="clay-card p-8">
+        <h3 className="text-2xl mb-6 flex items-center">
+          <div className="w-10 h-10 rounded-full bg-[#FF9800] flex items-center justify-center mr-3 shadow-[2px_2px_0_#E65100]">
+            <Lightbulb className="w-6 h-6 text-white" />
+          </div>
+          核心概念
+        </h3>
+        <div className="grid md:grid-cols-3 gap-6">
+          <div className="bg-[#E0F7FA] p-6 rounded-[1.5rem] border-2 border-[#80DEEA] shadow-[4px_4px_0_#B2EBF2]">
+            <h4 className="text-xl mb-3 text-[#5D4037]">地理優勢交會</h4>
+            <p className="text-[#424242] font-medium leading-relaxed">位處東亞航線交通樞紐，成為海商、日本與歐洲海權國家競逐的國際舞臺。</p>
+          </div>
+          <div className="bg-[#CDDC39] p-6 rounded-[1.5rem] border-2 border-[#9E9D24] shadow-[4px_4px_0_#C0CA33]">
+            <h4 className="text-xl mb-3 text-[#5D4037]">政權更迭目的</h4>
+            <p className="text-[#5D4037] font-medium leading-relaxed">荷西主要為貿易與傳教，鄭氏政權則是為了建立堅固的反清復明基地。</p>
+          </div>
+          <div className="bg-[#FF9800] p-6 rounded-[1.5rem] border-2 border-[#E65100] shadow-[4px_4px_0_#F57C00]">
+            <h4 className="text-xl mb-3 text-white">貿易土地開發</h4>
+            <p className="text-white font-medium leading-relaxed">從走私據點轉為轉運站。歷經荷蘭鼓勵移墾、鄭氏實施軍屯，深化農業發展。</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="clay-card p-8">
+        <h3 className="text-2xl mb-6 flex items-center">
+          <div className="w-10 h-10 rounded-full bg-[#CDDC39] flex items-center justify-center mr-3 shadow-[2px_2px_0_#9E9D24]">
+            <BookOpen className="w-6 h-6 text-[#5D4037]" />
+          </div>
+          關鍵名詞百寶箱
+        </h3>
+        <div className="flex flex-wrap gap-4">
+          {Object.keys(termDefinitions).map(term => (
+            <button 
+              key={term} 
+              onClick={() => setActiveTerm(activeTerm === term ? null : term)} 
+              className={`clay-btn px-5 py-3 ${activeTerm === term ? 'active clay-btn-orange' : 'clay-btn-white'}`}
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+        {activeTerm && (
+          <div className="mt-8 p-6 bg-[#F5F5DC] border-4 border-[#5D4037] rounded-[1.5rem] shadow-[4px_4px_0_#5D4037] animate-fadeIn">
+            <h4 className="text-2xl mb-3 text-[#5D4037]">{activeTerm}</h4>
+            <p className="text-[#424242] text-lg font-bold leading-relaxed">{termDefinitions[activeTerm]}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const TimelineTab = () => (
+  <div className="animate-fadeIn max-w-4xl mx-auto py-8">
+    <div className="clay-card p-8 md:p-12 relative overflow-hidden">
+      {/* Background vertical line */}
+      <div className="absolute left-[44px] md:left-[76px] top-12 bottom-12 w-4 bg-[#E0F7FA] rounded-full border-2 border-[#80DEEA] z-0"></div>
+      
+      {timelineEvents.map((event, i) => (
+        <div key={i} className="mb-12 pl-20 md:pl-28 relative group z-10">
+          {/* Timeline Node Block */}
+          <div className="absolute left-0 md:left-[32px] top-2 flex items-center justify-center w-16 h-16 bg-[#FF9800] border-4 border-[#5D4037] rounded-2xl shadow-[4px_4px_0_#5D4037] text-white">
+            {event.icon}
+          </div>
+          
+          {/* Content Block */}
+          <div className="bg-white p-6 rounded-[1.5rem] border-4 border-[#E0E0E0] shadow-[6px_6px_0_#E0E0E0] hover:border-[#CDDC39] hover:shadow-[6px_6px_0_#CDDC39] transition-all">
+            <span className="inline-block px-4 py-1 bg-[#5D4037] text-white rounded-full text-sm font-black tracking-wider mb-3">
+              {event.year}
+            </span>
+            <h3 className="font-extrabold text-2xl mb-2 text-[#5D4037]">{event.title}</h3>
+            <p className="text-[#424242] font-bold text-lg leading-relaxed">{event.desc}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const MapTab = ({ appData, updateAppData }) => {
+  const [activePoint, setActivePoint] = useState(null);
+
+  const handlePointClick = (point) => {
+    setActivePoint(point);
+    if (!appData.map.visitedPoints.includes(point.id)) {
+      updateAppData('map', { visitedPoints: [...appData.map.visitedPoints, point.id] });
+    }
+  };
+
+  return (
+    <div className="animate-fadeIn max-w-5xl mx-auto flex flex-col md:flex-row gap-8 items-start">
+      <div className="w-full md:w-1/2 relative aspect-square bg-[#E0F7FA] rounded-[3rem] border-4 border-[#80DEEA] shadow-[12px_12px_0_rgba(93,64,55,0.1)] overflow-hidden flex items-center justify-center p-8 isometric-grid">
+        
+        {/* Low-poly Taiwan Island SVG */}
+        <svg viewBox="0 0 100 100" className="absolute w-[80%] h-[80%] drop-shadow-[8px_8px_0_rgba(93,64,55,0.2)]">
+          {/* Base Island */}
+          <polygon points="65,10 75,20 72,40 60,65 52,85 45,82 40,65 38,50 45,35 55,15" fill="#CDDC39" className="low-poly-path"/>
+          {/* Mountains Facets */}
+          <polygon points="65,10 55,30 72,40" fill="#C0CA33" stroke="#5D4037" strokeWidth="1" strokeLinejoin="bevel"/>
+          <polygon points="55,30 45,55 60,65 72,40" fill="#AFB42B" stroke="#5D4037" strokeWidth="1" strokeLinejoin="bevel"/>
+          <polygon points="45,55 45,82 52,85 60,65" fill="#9E9D24" stroke="#5D4037" strokeWidth="1" strokeLinejoin="bevel"/>
+          
+          {/* Penghu Low-poly */}
+          <polygon points="20,50 25,48 28,52 23,58" fill="#CDDC39" className="low-poly-path"/>
+          <polygon points="15,55 18,52 20,56 16,60" fill="#CDDC39" className="low-poly-path"/>
+        </svg>
+
+        {/* Map Pins */}
+        {mapPoints.map(point => (
+          <div key={point.id} className="absolute" style={{ left: point.x, top: point.y, transform: 'translate(-50%, -50%)' }}>
+            <button 
+              onClick={() => handlePointClick(point)}
+              className={`w-14 h-14 rounded-2xl flex items-center justify-center border-4 border-[#5D4037] shadow-[4px_4px_0_#5D4037] transform transition-transform hover:-translate-y-2 z-10 ${activePoint?.id === point.id ? 'scale-110 ring-4 ring-white' : ''}`}
+              style={{ backgroundColor: point.color }}
+            >
+              {point.icon}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="w-full md:w-1/2 flex flex-col gap-6">
+        <div className="clay-card p-8 bg-[#FF9800] text-white border-none shadow-[8px_8px_0_#E65100]">
+          <h3 className="text-3xl font-black mb-2 text-white">歷史空間探索</h3>
+          <p className="font-bold text-lg">點擊左側地圖上的立體積木，解鎖福爾摩沙的歷史記憶。</p>
+        </div>
+        
+        {activePoint ? (
+          <div className="clay-card p-8 animate-slideUp">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center border-4 border-[#5D4037] shadow-[2px_2px_0_#5D4037]" style={{ backgroundColor: activePoint.color }}>
+                {activePoint.icon}
+              </div>
+              <h3 className="text-3xl font-black text-[#5D4037]">{activePoint.name}</h3>
+            </div>
+            <p className="text-[#424242] font-bold text-xl leading-relaxed">{activePoint.desc}</p>
+          </div>
+        ) : (
+          <div className="clay-card p-8 border-dashed border-4 border-[#E0E0E0] bg-transparent flex items-center justify-center h-48 opacity-70">
+            <p className="text-[#5D4037] font-bold text-xl">等待探索中...</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ComparisonTab = () => {
+  const [activeCompare, setActiveCompare] = useState('dutch-spanish');
+
+  return (
+    <div className="animate-fadeIn space-y-8 max-w-5xl mx-auto">
+      <div className="flex justify-center gap-4 mb-8 bg-white p-3 rounded-full shadow-[4px_4px_0_#E0E0E0] border-2 border-[#E0E0E0] inline-flex mx-auto">
+        <button onClick={() => setActiveCompare('dutch-spanish')} className={`clay-btn px-8 py-3 text-lg ${activeCompare === 'dutch-spanish' ? 'active clay-btn-orange' : 'clay-btn-white border-none shadow-none hover:bg-slate-50'}`}>荷西統治比較</button>
+        <button onClick={() => setActiveCompare('trade')} className={`clay-btn px-8 py-3 text-lg ${activeCompare === 'trade' ? 'active clay-btn-lime' : 'clay-btn-white border-none shadow-none hover:bg-slate-50'}`}>對外貿易比較</button>
+      </div>
+
+      <div className="clay-card overflow-hidden border-4 border-[#5D4037]">
+        {activeCompare === 'dutch-spanish' ? (
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-[#5D4037] text-white">
+                <th className="p-6 font-black text-xl w-1/4">比較項目</th>
+                <th className="p-6 font-black text-xl w-3/8 border-l-4 border-white/20 text-[#E0F7FA]">🇳🇱 荷蘭</th>
+                <th className="p-6 font-black text-xl w-3/8 border-l-4 border-white/20 text-[#FF9800]">🇪🇸 西班牙</th>
+              </tr>
+            </thead>
+            <tbody className="text-lg font-bold text-[#424242]">
+              <tr className="border-b-4 border-[#E0E0E0] bg-[#F5F5DC]/30"><td className="p-6 text-[#5D4037]">統治時間</td><td className="p-6 border-l-4 border-[#E0E0E0]">1624 ~ 1662年</td><td className="p-6 border-l-4 border-[#E0E0E0]">1626 ~ 1642年</td></tr>
+              <tr className="border-b-4 border-[#E0E0E0]"><td className="p-6 text-[#5D4037]">佔領區域</td><td className="p-6 border-l-4 border-[#E0E0E0]">臺灣南部</td><td className="p-6 border-l-4 border-[#E0E0E0]">臺灣北部</td></tr>
+              <tr className="border-b-4 border-[#E0E0E0] bg-[#F5F5DC]/30"><td className="p-6 text-[#5D4037]">核心城池</td><td className="p-6 border-l-4 border-[#E0E0E0]">熱蘭遮城、普羅民遮城</td><td className="p-6 border-l-4 border-[#E0E0E0]">聖薩爾瓦多城</td></tr>
+              <tr className="border-b-4 border-[#E0E0E0]"><td className="p-6 text-[#5D4037]">統治目的</td><td className="p-6 border-l-4 border-[#E0E0E0]">國際貿易轉運與傳教</td><td className="p-6 border-l-4 border-[#E0E0E0]">貿易、防堵荷蘭</td></tr>
+            </tbody>
+          </table>
+        ) : (
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-[#5D4037] text-white">
+                <th className="p-6 font-black text-xl w-1/4">比較項目</th>
+                <th className="p-6 font-black text-xl w-3/8 border-l-4 border-white/20 text-[#E0F7FA]">🇳🇱 荷蘭時期</th>
+                <th className="p-6 font-black text-xl w-3/8 border-l-4 border-white/20 text-[#CDDC39]">🏴 鄭氏時期</th>
+              </tr>
+            </thead>
+            <tbody className="text-lg font-bold text-[#424242]">
+              <tr className="border-b-4 border-[#E0E0E0] bg-[#F5F5DC]/30"><td className="p-6 text-[#5D4037]">主要對象</td><td className="p-6 border-l-4 border-[#E0E0E0]">中國、日本、南洋</td><td className="p-6 border-l-4 border-[#E0E0E0]">中國(走私)、日本、南洋、<span className="text-[#FF9800]">英國</span></td></tr>
+              <tr className="border-b-4 border-[#E0E0E0]"><td className="p-6 text-[#5D4037]">出口物品</td><td className="p-6 border-l-4 border-[#E0E0E0]">稻米、蔗糖、鹿皮</td><td className="p-6 border-l-4 border-[#E0E0E0]">蔗糖、鹿皮</td></tr>
+              <tr className="border-b-4 border-[#E0E0E0] bg-[#F5F5DC]/30"><td className="p-6 text-[#5D4037]">進口物品</td><td className="p-6 border-l-4 border-[#E0E0E0]">絲綢、瓷器、香料</td><td className="p-6 border-l-4 border-[#E0E0E0]"><span className="text-[#FF9800]">軍用物資</span>、香料、布料</td></tr>
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const QuizTab = ({ appData, updateAppData }) => {
+  const { quiz } = appData;
+
+  const handleSelect = (qId, optionIdx) => {
+    if (quiz.showResults) return;
+    updateAppData('quiz', { answers: { ...quiz.answers, [qId]: optionIdx } });
+  };
+
+  const handleSubmit = () => {
+    let currentScore = 0;
+    quizQuestions.forEach(q => { if (quiz.answers[q.id] === q.answer) currentScore += 20; });
+    updateAppData('quiz', { score: currentScore, showResults: true });
+  };
+
+  const order = quiz.questionOrder || quizQuestions.map(q => q.id);
+  const displayQuestions = order.map(id => quizQuestions.find(q => q.id === id));
+
+  return (
+    <div className="animate-fadeIn max-w-4xl mx-auto space-y-8">
+      <div className="clay-card p-8 bg-white">
+        <div className="flex justify-between items-center mb-8">
+          <h3 className="text-3xl font-black flex items-center text-[#5D4037]">
+            <div className="w-12 h-12 bg-[#CDDC39] rounded-2xl flex items-center justify-center mr-4 border-4 border-[#5D4037] shadow-[2px_2px_0_#5D4037]">
+              <FileText className="w-6 h-6 text-[#5D4037]" />
+            </div>
+            歷史塊測驗
+          </h3>
+          {quiz.showResults && (
+            <div className="px-6 py-3 bg-[#FF9800] text-white rounded-2xl font-black text-2xl border-4 border-[#5D4037] shadow-[4px_4px_0_#5D4037]">
+              {quiz.score} 分
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-8">
+          {displayQuestions.map((q, i) => (
+            <div key={q.id} className="p-6 bg-[#E0F7FA] rounded-[2rem] border-4 border-[#80DEEA] shadow-[6px_6px_0_#B2EBF2]">
+              <p className="font-extrabold text-xl text-[#5D4037] mb-6 flex items-start">
+                <span className="text-2xl text-[#FF9800] mr-3">Q{i + 1}.</span> {q.question}
+              </p>
+              <div className="grid md:grid-cols-2 gap-4">
+                {q.options.map((opt, oIdx) => {
+                  const isSelected = quiz.answers[q.id] === oIdx;
+                  const isCorrect = quiz.showResults && q.answer === oIdx;
+                  
+                  let btnCls = "clay-btn w-full text-left px-6 py-4 text-lg ";
+                  if (quiz.showResults) {
+                    if (isCorrect) btnCls += "bg-[#CDDC39] border-4 border-[#9E9D24] shadow-[4px_4px_0_#9E9D24] text-[#5D4037]";
+                    else if (isSelected) btnCls += "bg-white border-4 border-red-400 shadow-[4px_4px_0_red] text-red-500 opacity-60";
+                    else btnCls += "bg-white border-4 border-[#E0E0E0] opacity-40 shadow-none";
+                  } else {
+                    btnCls += isSelected ? "active bg-[#FF9800] border-4 border-[#E65100] text-white shadow-[1px_1px_0_#E65100]" : "clay-btn-white border-4 border-[#E0E0E0] hover:border-[#FF9800]";
+                  }
+
+                  return (
+                    <button key={oIdx} onClick={() => handleSelect(q.id, oIdx)} disabled={quiz.showResults} className={btnCls}>
+                      <div className="flex justify-between items-center font-bold">
+                        <span>{opt}</span>
+                        {quiz.showResults && isCorrect && <CheckCircle2 className="w-6 h-6 text-[#5D4037]"/>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {quiz.showResults && (
+                <div className="mt-6 p-4 bg-white rounded-xl border-2 border-[#CDDC39] text-lg font-bold text-[#5D4037] flex items-start shadow-sm">
+                  <Lightbulb className="w-6 h-6 mr-3 shrink-0 text-[#FF9800]" />
+                  <p>{q.explanation}</p>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-10 flex justify-center">
+          {!quiz.showResults ? (
+            <button onClick={handleSubmit} disabled={Object.keys(quiz.answers).length < 5} className="clay-btn clay-btn-orange px-10 py-4 text-2xl tracking-widest disabled:opacity-50 border-4 border-[#E65100]">
+              結算成績
+            </button>
+          ) : (
+            <button 
+              onClick={() => {
+                const newOrder = [...quizQuestions].sort(() => Math.random() - 0.5).map(q => q.id);
+                updateAppData('quiz', { answers: {}, score: null, showResults: false, questionOrder: newOrder });
+              }} 
+              className="clay-btn clay-btn-lime px-10 py-4 text-2xl tracking-widest border-4 border-[#9E9D24]"
+            >
+              重新挑戰
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AIChatTab = ({ appData, updateAppData }) => {
+  const [activePersona, setActivePersona] = useState(historicalPersonas[0]);
+  const [inputText, setInputText] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const endRef = useRef(null);
+
+  const currentChat = appData.chat[activePersona.id] || [{ role: 'model', text: activePersona.greeting }];
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [appData.chat, isTyping]);
+
+  const handleSend = async () => {
+    if (!inputText.trim()) return;
+    const msg = inputText.trim();
+    setInputText('');
+    const newChat = [...currentChat, { role: 'user', text: msg }];
+    updateAppData('chat', { [activePersona.id]: newChat });
+    setIsTyping(true);
+    const resp = await callGeminiAPI(msg, activePersona.systemPrompt);
+    updateAppData('chat', { [activePersona.id]: [...newChat, { role: 'model', text: resp }] });
+    setIsTyping(false);
+  };
+
+  return (
+    <div className="animate-fadeIn max-w-5xl mx-auto flex flex-col md:flex-row gap-8">
+      {/* Sidebar */}
+      <div className="md:w-1/3">
+        <div className="clay-card p-6 bg-[#5D4037] text-white border-none shadow-[8px_8px_0_#424242]">
+          <h3 className="text-2xl font-black mb-6 flex items-center text-[#CDDC39]">
+            <Sparkles className="w-6 h-6 mr-2" />
+            時空通訊機
+          </h3>
+          <div className="space-y-4">
+            {historicalPersonas.map(p => (
+              <button key={p.id} onClick={() => setActivePersona(p)} 
+                className={`w-full flex items-center p-4 rounded-2xl transition-all font-bold text-lg border-4 ${
+                  activePersona.id === p.id ? 'bg-[#FF9800] border-white shadow-[4px_4px_0_white] text-white' : 'bg-transparent border-[#8D6E63] text-[#D7CCC8] hover:bg-[#795548]'
+                }`}
+              >
+                <div className="p-2 rounded-xl bg-white text-[#5D4037] mr-4 shadow-sm">{p.icon}</div>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Chat Area */}
+      <div className="md:w-2/3 clay-card flex flex-col h-[600px] border-4 border-[#5D4037] bg-[#F5F5DC]">
+        <div className="px-6 py-4 border-b-4 border-[#5D4037] flex items-center bg-white rounded-t-[1.8rem]">
+          <div className="p-3 bg-[#E0F7FA] rounded-2xl border-2 border-[#5D4037] shadow-[2px_2px_0_#5D4037] text-[#5D4037] mr-4">
+            {activePersona.icon}
+          </div>
+          <div>
+            <h4 className="font-black text-2xl text-[#5D4037]">{activePersona.name}</h4>
+            <span className="text-sm font-bold text-[#FF9800]">來自 17 世紀的連線...</span>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 isometric-grid bg-white/50">
+          {currentChat.map((msg, i) => (
+            <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start items-end group'}`}>
+              {msg.role === 'model' && (
+                <button onClick={() => speakText(msg.text)} className="mr-3 p-2 text-white bg-[#CDDC39] border-2 border-[#5D4037] shadow-[2px_2px_0_#5D4037] hover:bg-[#C0CA33] rounded-xl transition-all opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0" title="語音朗讀">
+                  <Volume2 size={18} />
+                </button>
+              )}
+              <div className={`max-w-[75%] px-6 py-4 rounded-3xl text-lg font-bold border-4 border-[#5D4037] ${
+                msg.role === 'user' 
+                  ? 'bg-[#FF9800] text-white rounded-br-none shadow-[4px_4px_0_#E65100]' 
+                  : 'bg-white text-[#424242] rounded-bl-none shadow-[4px_4px_0_#E0E0E0]'
+              }`}>
+                {msg.text}
+              </div>
+            </div>
+          ))}
+          {isTyping && <div className="text-[#5D4037] font-black text-lg pl-12 flex items-center gap-2"><Loader2 className="animate-spin w-5 h-5"/> 寫信中...</div>}
+          <div ref={endRef} />
+        </div>
+
+        <div className="p-4 bg-white border-t-4 border-[#5D4037] rounded-b-[1.8rem] flex gap-3">
+          <input 
+            className="flex-1 bg-[#E0F7FA] border-4 border-[#80DEEA] focus:border-[#FF9800] rounded-2xl px-6 font-bold text-lg text-[#5D4037] outline-none placeholder:text-[#80DEEA]" 
+            placeholder="說點什麼吧..." 
+            value={inputText} onChange={e=>setInputText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')handleSend();}}
+          />
+          <button onClick={handleSend} disabled={isTyping} className="clay-btn clay-btn-orange border-4 border-[#E65100] p-4 text-white">
+            <Send size={24}/>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- Main App ---
+export default function App() {
+  const [activeTab, setActiveTab] = useState('overview');
+
+  const [appData, setAppData] = useState(() => {
+    const saved = localStorage.getItem('taiwan_history_appData_v2');
+    const initialQuizOrder = [...quizQuestions].sort(() => Math.random() - 0.5).map(q => q.id);
+    if (saved) return JSON.parse(saved);
+    return {
+      quiz: { answers: {}, score: null, showResults: false, questionOrder: initialQuizOrder },
+      chat: {}, map: { visitedPoints: [] },
+      badges: { beginner: false, quizMaster: false, explorer: false }
+    };
+  });
+
+  const updateAppData = (section, newData) => {
+    setAppData(prev => {
+      const nextData = { ...prev, [section]: { ...prev[section], ...newData } };
+      if (nextData.quiz.score === 100) nextData.badges.quizMaster = true;
+      if (nextData.quiz.showResults) nextData.badges.beginner = true;
+      const chattedPersonas = Object.keys(nextData.chat).filter(k => nextData.chat[k].length > 1);
+      if (chattedPersonas.length >= 3) nextData.badges.explorer = true;
+      return nextData;
+    });
+  };
+
+  useEffect(() => { localStorage.setItem('taiwan_history_appData_v2', JSON.stringify(appData)); }, [appData]);
+
+  const handleExport = () => {
+    let content = "【大航海時代的臺灣：學習歷程報告】\n\n";
+    content += "=== 📊 知識隨堂考 ===\n";
+    content += `測驗得分：${appData.quiz.score !== null ? appData.quiz.score : '尚未完成'} / 100\n\n`;
+    content += "=== ✨ 穿越時空對話紀錄 ===\n";
+    Object.keys(appData.chat).forEach(key => {
+      const pName = historicalPersonas.find(p => p.id === key)?.name;
+      if (appData.chat[key].length > 1) {
+        content += `\n[ 與 ${pName} 的對話 ]\n`;
+        appData.chat[key].forEach(msg => { content += `${msg.role === 'user' ? '你' : pName}: ${msg.text}\n`; });
+      }
+    });
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = '臺灣歷史箱庭報告.txt'; link.click();
+  };
+
+  const tabs = [
+    { id: 'overview', label: '學習總覽', icon: <BookOpen size={20} /> },
+    { id: 'timeline', label: '歷史年表', icon: <Clock size={20} /> },
+    { id: 'map', label: '歷史積木地圖', icon: <Map size={20} /> },
+    { id: 'comparison', label: '勢力比較', icon: <Swords size={20} /> },
+    { id: 'quiz', label: '知識塊測驗', icon: <CheckCircle2 size={20} /> },
+    { id: 'chat', label: '時空通訊機', icon: <MessageCircle size={20} /> }
+  ];
+
+  return (
+    <>
+      <style>{customStyles}</style>
+      <div className="min-h-screen pb-16">
+        
+        {/* Header Area (Like a Presentation Title Slide) */}
+        <header className="bg-[#E0F7FA] border-b-8 border-[#B2EBF2] pt-12 pb-24 px-6 relative rounded-b-[4rem] shadow-[0_16px_0_0_#F0F4C3] mb-16 max-w-6xl mx-auto mt-4">
+          <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
+            <div className="text-center md:text-left">
+              <span className="inline-block py-2 px-5 rounded-full bg-[#FF9800] text-white text-sm font-black mb-4 shadow-[4px_4px_0_#E65100] border-2 border-[#E65100] transform -rotate-2">17世紀的臺灣</span>
+              <h1 className="text-5xl md:text-6xl font-black tracking-tight mb-4 text-[#5D4037] drop-shadow-md">大航海時代的臺灣</h1>
+              <p className="text-2xl font-bold text-[#424242]">地理優勢與大航海時代的交會</p>
+            </div>
+            
+            {/* Badges UI */}
+            <div className="flex bg-white p-4 rounded-3xl border-4 border-[#E0E0E0] shadow-[8px_8px_0_#E0E0E0] gap-6">
+              <div className={`flex flex-col items-center gap-2 ${appData.badges.beginner ? 'text-[#FF9800]' : 'text-[#E0E0E0]'} transition-all`}>
+                <Award size={36} /> <span className="text-xs font-black">初出茅廬</span>
+              </div>
+              <div className={`flex flex-col items-center gap-2 ${appData.badges.quizMaster ? 'text-[#CDDC39]' : 'text-[#E0E0E0]'} transition-all`}>
+                <Trophy size={36} /> <span className="text-xs font-black">時空史官</span>
+              </div>
+              <div className={`flex flex-col items-center gap-2 ${appData.badges.explorer ? 'text-[#80DEEA]' : 'text-[#E0E0E0]'} transition-all`}>
+                <Ship size={36} /> <span className="text-xs font-black">大航海家</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content Area */}
+        <main className="max-w-6xl mx-auto px-4 relative z-10">
+          
+          {/* Navigation Tabs */}
+          <div className="flex flex-wrap gap-4 justify-center mb-12">
+            {tabs.map(t => (
+              <button key={t.id} onClick={() => setActiveTab(t.id)} 
+                className={`clay-btn flex items-center gap-2 px-6 py-4 text-lg border-4 ${
+                  activeTab === t.id 
+                    ? 'active clay-btn-orange border-[#E65100] shadow-[2px_2px_0_#E65100]' 
+                    : 'clay-btn-white border-[#E0E0E0] hover:border-[#FF9800]'
+                }`}
+              >
+                {t.icon} <span className="hidden sm:inline">{t.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Render Active View */}
+          <div className="min-h-[500px]">
+            {activeTab === 'overview' && <OverviewTab />}
+            {activeTab === 'timeline' && <TimelineTab />}
+            {activeTab === 'map' && <MapTab appData={appData} updateAppData={updateAppData} />}
+            {activeTab === 'comparison' && <ComparisonTab />}
+            {activeTab === 'quiz' && <QuizTab appData={appData} updateAppData={updateAppData} />}
+            {activeTab === 'chat' && <AIChatTab appData={appData} updateAppData={updateAppData} />}
+          </div>
+        </main>
+
+        <footer className="mt-24 text-center flex flex-col items-center justify-center gap-6">
+          <button onClick={handleExport} className="clay-btn clay-btn-white border-4 border-[#E0E0E0] px-8 py-4 flex items-center gap-3 text-xl hover:border-[#CDDC39]">
+            <Download size={24} className="text-[#CDDC39]" /> 匯出我的探索積木
+          </button>
+          <p className="text-[#424242] font-bold">Powered by Gemini API ✨</p>
+        </footer>
+      </div>
+    </>
+  );
+}
